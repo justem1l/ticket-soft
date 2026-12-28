@@ -1,0 +1,5 @@
+venv/
+.env
+token_cache.bin
+tickets.db
+__pycache__/
