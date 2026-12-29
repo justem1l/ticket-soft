@@ -1,0 +1,103 @@
+{% extends "base.html" %}
+{% block title %}Ticket #{{ ticket.id }} – Hotel IT Tickets{% endblock %}
+{% block head %}
+<style>
+  .layout { display: grid; grid-template-columns: 1fr 320px; gap: 20px; align-items: start; }
+  .panel { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 18px; }
+  .msg { border: 1px solid var(--border); border-radius: 8px; padding: 14px; margin-bottom: 12px; }
+  .msg-in { background: #fff; border-left: 4px solid #1d4ed8; }
+  .msg-out { background: #f0fdf4; border-left: 4px solid #16a34a; }
+  .msg-note { background: #fefce8; border-left: 4px solid #ca8a04; }
+  .msg-head { display: flex; justify-content: space-between; font-size: 0.83rem; color: var(--muted); margin-bottom: 8px; }
+  .msg-body { white-space: pre-wrap; line-height: 1.45; font-size: 0.94rem; }
+  .atts { margin-top: 10px; display: flex; flex-wrap: wrap; gap: 8px; }
+  .atts img { max-height: 140px; border-radius: 6px; border: 1px solid var(--border); }
+  @media (max-width: 900px) { .layout { grid-template-columns: 1fr; } }
+</style>
+{% endblock %}
+
+{% block content %}
+<p style="margin-top: 0;"><a href="{{ url_for('board') }}" class="btn btn-sm">&larr; Back to Board</a></p>
+
+<div class="layout">
+  <div class="panel">
+    <h2 style="margin: 0 0 4px;">#{{ ticket.id }} &mdash; {{ ticket.subject }}</h2>
+    <p style="margin: 0 0 18px; color: var(--muted); font-size: 0.9rem;">
+      From <strong>{{ ticket.sender }}</strong> &middot; Created {{ ticket.created_at[:16] }}
+      {% if ticket.closed_at %} &middot; Closed {{ ticket.closed_at[:16] }}{% endif %}
+    </p>
+
+    {% for m in messages %}
+    <div class="msg msg-{{ m.direction }}">
+      <div class="msg-head">
+        <span>
+          <strong>{{ m.sender }}</strong>
+          {% if m.direction == 'note' %}(Internal IT Note)
+          {% elif m.direction == 'out' %}(Email Sent)
+          {% else %}(Incoming){% endif %}
+        </span>
+        <span>{{ m.created_at[:16] }}</span>
+      </div>
+      <div class="msg-body">{{ m.body }}</div>
+      {% if att_by_msg.get(m.id) %}
+      <div class="atts">
+        {% for a in att_by_msg[m.id] %}
+          {% if a.content_type.startswith('image/') %}
+            <a href="{{ url_for('download_attachment', att_id=a.id) }}" target="_blank">
+              <img src="{{ url_for('download_attachment', att_id=a.id) }}" alt="{{ a.filename }}">
+            </a>
+          {% else %}
+            <a class="btn btn-sm" href="{{ url_for('download_attachment', att_id=a.id) }}">{{ a.filename }}</a>
+          {% endif %}
+        {% endfor %}
+      </div>
+      {% endif %}
+    </div>
+    {% endfor %}
+
+    <hr style="border: 0; border-top: 1px solid var(--border); margin: 20px 0;">
+    <form method="post" action="{{ url_for('ticket_reply', ticket_id=ticket.id) }}" style="display: flex; flex-direction: column; gap: 10px;">
+      <textarea name="body" rows="4" placeholder="Write an email reply or an internal IT note..." required></textarea>
+      <div style="display: flex; gap: 10px;">
+        <button class="btn btn-primary" type="submit" name="mode" value="email">Send Email Reply</button>
+        <button class="btn" type="submit" name="mode" value="note">Save Internal Note</button>
+      </div>
+    </form>
+  </div>
+
+  <aside class="panel">
+    <h3 style="margin-top: 0;">Ticket Details</h3>
+    <form method="post" action="{{ url_for('ticket_update', ticket_id=ticket.id) }}" style="display: flex; flex-direction: column; gap: 12px;">
+      <label>Status<br>
+        <select name="status" style="width: 100%; margin-top: 4px;">
+          <option value="open" {% if ticket.status == 'open' %}selected{% endif %}>Open</option>
+          <option value="in_progress" {% if ticket.status == 'in_progress' %}selected{% endif %}>In Progress</option>
+          <option value="closed" {% if ticket.status == 'closed' %}selected{% endif %}>Closed</option>
+        </select>
+      </label>
+      <label>Priority<br>
+        <select name="priority" style="width: 100%; margin-top: 4px;">
+          {% for p in priorities %}
+          <option value="{{ p }}" {% if ticket.priority == p %}selected{% endif %}>{{ p|capitalize }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label>Category<br>
+        <select name="category" style="width: 100%; margin-top: 4px;">
+          {% for c in categories %}
+          <option value="{{ c }}" {% if ticket.category == c %}selected{% endif %}>{{ c }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label>Location / Property<br>
+        <input name="location" value="{{ ticket.location }}" placeholder="e.g. Front Desk, Lobby" style="width: 100%; margin-top: 4px;">
+      </label>
+      <label style="display: flex; gap: 8px; align-items: center; font-size: 0.88rem;">
+        <input type="checkbox" name="notify_closed" value="1" checked>
+        Email requester when closing
+      </label>
+      <button class="btn btn-primary" type="submit">Save Changes</button>
+    </form>
+  </aside>
+</div>
+{% endblock %}

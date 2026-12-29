@@ -1,5 +1,11 @@
 venv/
 .env
+*.env
 token_cache.bin
 tickets.db
+tickets.db-wal
+tickets.db-shm
+logs/
+uploads/
+.vscode/
 __pycache__/
